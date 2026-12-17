@@ -5,12 +5,13 @@ import glob
 import os
 from integrator import *
 
-starnames = ['GJ551']#['GJ832', 'GJ849', 'GJ876', 'GJ1132', 'HD40307', 'HD85512', 'HD97658', 'L-678-39', 'L-980-5', 'LHS-2686', 'TRAPPIST-1']
+starnames = ['GJ551']
 instus = ['hst_stis']
 modes = ['e140m']
+parent_path = f'../mastDownload/HLSP'
 for i in range(0,len(starnames)):
     print ('Processing star:', starnames[i])
-    pattern = f'../mastDownload/HLSP/hlsp_muscles_{starnames[i].lower()}/hlsp_muscles_{instus[0]}_{starnames[i].lower()}_{modes[0]}*'
+    pattern = parent_path+f'/hlsp_muscles_{starnames[i].lower()}/hlsp_muscles_{instus[0]}_{starnames[i].lower()}_{modes[0]}*'
     matching_files = glob.glob(pattern)
     filename = matching_files[0]
     print (filename)
@@ -23,31 +24,31 @@ for i in range(0,len(starnames)):
         print ('folder exists:', folder_name)
 
 
-    ### Template v-eps-eri
+    ### Template
     params_start = {'filename':filename,
     'linelist':'DEM_goodlinelist_new.csv',
-    'check_v_width':300.0,
-    'delta_v_group':50.0,
+    'delta_v_group':50.0, ### width in km/s that we will combine lines. If more than this number -> we will treat them as seperate line. If less than this number -> blend line
     }
 
     params_auto_int = {
-        'mc_samples':100,
-        'window_width':3.0, ### angstrom
-        'window_size':5,
-        'step_size':1,
+        'mc_samples':100,   ### How many walkers do we wants? 100 is appropriate number
+        'window_width':3.0, ### Working region (in angstrom) around line center from linelist
+        'window_size':5,    ### How large (in pixel) that we want walkers to calculate chisq
+        'step_size':1,      ### How many pixel per step outward
         'req_consec':1,
-        'p_threshold':0.32,
-        'max_moment_n':3,
-        'savefig':True,
+        'p_threshold':0.32, ### p_threshold to stop walker
+        'max_moment_n':3,   ### What is the maximum moment do you want to calculate for each line?
+        'savefig':True,   
         }
 
     params_bg = {
-        'max_auto_deg':5,  # Maximum degree to test for curvature
-        'bg_offset_v':200.0,
-        'bg_width_v': 300.0, 
-        'exclusion_v': 80.0, 
-        'clip_sigma': 5.0, 
-        'max_iters': 7}
+        'bg_method':'auto_log', ### background fitting 'auto_log' = try polynomial deg 0,1,2 if not satisfy try log, 'log' = only try log function, 'auto_poly' = try polynomial untill satisfy. int = polynomial that degree 
+        'bg_offset_v':200.0,    ### starting of the offset in km/s from line center to be exclude from background fitting (consider potential part of the line) 
+        'bg_width_v': 300.0,    ### the width in km/s from the offset outward to include as background
+        'exclusion_v': 80.0,    ### width in km/s of lines that will form exclusion zone that will globally excluded from background fitting
+        'clip_sigma': 5.0,      ### how many sigma from median background that will be cut (consider as outlier)
+        'max_iters': 7          ### how many iteration to run sigma clipping
+	} 
 
     star = Spectrum.from_fits(params_start['filename'])
     star.load_linelist(params_start['linelist'])
@@ -77,7 +78,7 @@ for i in range(0,len(starnames)):
                 mc_samples=params_auto_int['mc_samples'], 
                 max_moment_n=params_auto_int['max_moment_n'],
                 total_window_width=params_auto_int['window_width'],
-                bg_method='auto_log'
+                bg_method=params_bg['bg_method']
             )
             
             if line_res is not None:
@@ -123,7 +124,7 @@ for i in range(0,len(starnames)):
                 mc_samples=params_auto_int['mc_samples'], 
                 max_moment_n=params_auto_int['max_moment_n'],
                 total_window_width=params_auto_int['window_width'],
-                bg_method='auto_log',
+                bg_method=params_bg['bg_method'],
                 left_stop_wave=left_stop,                     # Stops the crawler
                 right_stop_wave=right_stop,                   # Stops the crawler
                 global_forbidden_regions=global_forbidden_regions  # Cleans the BG fit!
